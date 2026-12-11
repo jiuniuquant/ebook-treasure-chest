@@ -159,6 +159,15 @@ class SyncSafetyTests(unittest.TestCase):
                 http_client.get_html('https://example.invalid',headers={})
         self.assertEqual(get.call_count,3)
 
+    def test_origin_522_error_is_retried(self):
+        unavailable=Mock(status_code=522)
+        good=Mock(status_code=200)
+        with patch.object(http_client.requests,'get',side_effect=[unavailable,good]) as get, \
+             patch.object(http_client.time,'sleep'), contextlib.redirect_stdout(io.StringIO()):
+            self.assertIs(http_client.get_html('https://example.invalid',headers={}),good)
+        self.assertEqual(get.call_count,2)
+        unavailable.close.assert_called_once()
+
 
 if __name__=='__main__':
     unittest.main()
