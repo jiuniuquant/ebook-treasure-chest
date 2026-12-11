@@ -5,72 +5,77 @@ permissions:
 
 on:
   schedule:
-    # 每天凌晨2点自动执行（UTC时间，即北京时间10点）
     - cron: '0 2 * * *'
-  workflow_dispatch:  # 允许手动触发
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: '只读检查首页、详情和下载链接；不修改书库'
+        type: boolean
+        default: true
+      max_ids:
+        description: '每次最多检查的 ID 数量（1–500，不代表书籍数）'
+        type: string
+        default: '100'
+
+concurrency:
+  group: ebook-catalogue-writer
+  cancel-in-progress: false
 
 jobs:
   incremental-sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 60  # 增量同步通常较快
-    
+    timeout-minutes: 60
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
-
+          python-version: '3.10'
       - name: Install dependencies
-        run: |
-          pip install requests beautifulsoup4 aiohttp
-
+        run: python -m pip install requests beautifulsoup4
+      - name: Run offline safety tests
+        run: python -m unittest discover -s tests -p 'test_sync_safety.py' -v
       - name: Incremental sync books
+        id: sync
+        continue-on-error: true
         env:
           BOOK_SITE_DOMAIN: ${{ secrets.BOOK_SITE_DOMAIN }}
-          OUTPUT_DIR: md
+          CHECK_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.check_only }}
+          MAX_IDS: ${{ inputs.max_ids || '100' }}
         run: |
-          # 检查环境变量
           if [ -z "$BOOK_SITE_DOMAIN" ]; then
-            echo "❌ 错误: BOOK_SITE_DOMAIN 未设置"
-            echo "请在 GitHub Repository Settings > Secrets and variables > Actions 中添加 BOOK_SITE_DOMAIN"
+            echo 'BOOK_SITE_DOMAIN 未设置'
             exit 1
           fi
-          
-          echo "✅ BOOK_SITE_DOMAIN 已从GitHub Secrets加载"
-          echo "📁 输出目录: $OUTPUT_DIR"
-          
-          # 运行增量同步脚本
-          cd scripts/sync
-          python3 incremental_sync.py
-
-      - name: Update README and all_books.json
-        if: success()  # 只有同步成功才更新
-        run: |
-          # 更新README.md的热门分类章节
-          echo "📝 更新README.md热门分类章节..."
-          python3 scripts/sync/update_readme_hot_categories.py || echo "⚠️  README更新失败，继续执行"
-          
-          # 生成all_books.json
-          echo "📝 生成all_books.json..."
-          python3 scripts/parse_md_to_json.py || echo "⚠️  all_books.json生成失败，继续执行"
-
-      - name: Commit and push changes
-        if: success()  # 只有同步成功才提交
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          
-          # 检查是否有变更
-          if [ -n "$(git status --porcelain)" ]; then
-            # 添加所有变更（md目录、README.md、all_books.json等）
-            git add md/ README.md docs/all-books.json docs/parse-stats.json || true
-            git commit -m "auto: incremental sync books and update README [skip ci]" || echo "No changes to commit"
-            git push
+          echo 'BOOK_SITE_DOMAIN 已从 GitHub Secrets 加载'
+          if [ "$CHECK_ONLY" = 'true' ]; then
+            python scripts/sync/incremental_sync.py --check-only --max-ids "$MAX_IDS"
           else
-            echo "No changes to commit"
+            python scripts/sync/incremental_sync.py --max-ids "$MAX_IDS"
           fi
+      - name: Rebuild search files after data changes
+        if: ${{ always() && steps.sync.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain -- md)" ]; then
+            python scripts/sync/update_readme_hot_categories.py
+            python scripts/parse_md_to_json.py
+            python scripts/generate_index.py
+          fi
+      - name: Save successful records and retry state
+        if: ${{ always() && steps.sync.outcome != 'skipped' && !cancelled() }}
+        shell: bash
+        run: |
+          if [ -n "$(git status --porcelain -- md docs README.md)" ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email 'github-actions[bot]@users.noreply.github.com'
+            git add md/ docs/ README.md
+            git commit -m 'auto: save incremental catalogue and retry state'
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Report synchronization result
+        if: ${{ always() && steps.sync.outcome == 'failure' }}
+        run: |
+          echo '同步未全部成功。成功写入的记录和失败清单已尽力保存；不会把失败 ID 标成成功。请检查前面的日志。'
+          exit 1
