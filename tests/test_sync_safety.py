@@ -12,6 +12,7 @@ os.environ.setdefault('BOOK_SITE_DOMAIN', 'https://source.example.invalid')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts' / 'sync'))
 import safe_incremental as sync
 import find_max_book_id as finder
+import http_client
 
 
 def book(title='新书', link='https://a.ctfile.com/f/2?p=1234', tags=None):
@@ -141,6 +142,22 @@ class SyncSafetyTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 sync.main()
         writer.assert_not_called()
+
+    def test_transient_timeout_is_retried_with_bounded_timeout(self):
+        response=Mock(status_code=200)
+        with patch.object(http_client.requests,'get',side_effect=[http_client.requests.exceptions.Timeout(),response]) as get, \
+             patch.object(http_client.time,'sleep'):
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertIs(http_client.get_html('https://example.invalid',headers={}),response)
+        self.assertEqual(get.call_count,2)
+        self.assertEqual(get.call_args.kwargs['timeout'],(10,30))
+
+    def test_persistent_timeout_stops_after_three_attempts(self):
+        with patch.object(http_client.requests,'get',side_effect=http_client.requests.exceptions.Timeout()) as get, \
+             patch.object(http_client.time,'sleep'):
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaises(http_client.requests.exceptions.Timeout):
+                http_client.get_html('https://example.invalid',headers={})
+        self.assertEqual(get.call_count,3)
 
 
 if __name__=='__main__':
