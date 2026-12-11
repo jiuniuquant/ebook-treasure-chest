@@ -7,7 +7,7 @@ def get_html(url, *, headers):
     for attempt in range(3):
         try:
             response = requests.get(url, headers=headers, timeout=(10, 30))
-            if response.status_code in (429, 500, 502, 503, 504) and attempt < 2:
+            if (response.status_code == 429 or 500 <= response.status_code < 600) and attempt < 2:
                 response.close()
                 print(f'HTTP {response.status_code}，稍后重试（{attempt + 1}/2）')
                 time.sleep(2 ** attempt)
