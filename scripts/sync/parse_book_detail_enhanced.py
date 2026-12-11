@@ -38,7 +38,7 @@ def parse_download_page(url: str) -> Optional[Dict[str, str]]:
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept-Encoding': 'gzip, deflate',
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1',
     }
@@ -49,7 +49,7 @@ def parse_download_page(url: str) -> Optional[Dict[str, str]]:
         response.raise_for_status()
         
         # 解析 HTML
-        soup = BeautifulSoup(response.text, 'html.parser')
+        soup = BeautifulSoup(response.content, 'html.parser')
         
         # 步骤1: 精确定位"诚通网盘下载"区域
         # 方法1: 查找 class="source-title" 且包含"诚通网盘"的 div
@@ -180,7 +180,7 @@ def parse_book_detail_enhanced(url: str) -> Dict:
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept-Encoding': 'gzip, deflate',
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1',
     }
@@ -208,7 +208,7 @@ def parse_book_detail_enhanced(url: str) -> Dict:
         response.raise_for_status()
         
         # 解析 HTML
-        soup = BeautifulSoup(response.text, 'html.parser')
+        soup = BeautifulSoup(response.content, 'html.parser')
         
         # 1. 提取书名
         title_elem = soup.select_one('h4.post-title')
@@ -433,3 +433,4 @@ def main():
 
 if __name__ == "__main__":
     result = main()
+

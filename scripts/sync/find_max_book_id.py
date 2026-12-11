@@ -42,7 +42,7 @@ def find_max_book_id_from_homepage() -> Optional[int]:
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept-Encoding': 'gzip, deflate',
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1',
     }
@@ -54,8 +54,10 @@ def find_max_book_id_from_homepage() -> Optional[int]:
         
         response = requests.get(url, headers=headers, timeout=10)
         response.raise_for_status()
+        print(f"HTTP 状态={response.status_code}; 类型={response.headers.get('Content-Type', 'unknown')}; 压缩={response.headers.get('Content-Encoding', 'none')}; 字节={len(response.content)}")
         
-        soup = BeautifulSoup(response.text, 'html.parser')
+        soup = BeautifulSoup(response.content, 'html.parser')
+        print('首页标题:', soup.title.get_text(' ', strip=True)[:100] if soup.title else '(无标题)')
         
         # 查找所有包含 book-content 的链接
         book_links = soup.find_all('a', href=re.compile(r'book-content-\d+\.html'))
@@ -99,7 +101,7 @@ def find_max_book_id_by_binary_search(start: int = 1, end: int = 100000) -> Opti
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept-Encoding': 'gzip, deflate',
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1',
     }
@@ -170,7 +172,7 @@ def find_max_book_id_from_latest_books(max_pages: int = 10) -> Optional[int]:
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
         'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
-        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept-Encoding': 'gzip, deflate',
         'Connection': 'keep-alive',
         'Upgrade-Insecure-Requests': '1',
     }
@@ -193,7 +195,7 @@ def find_max_book_id_from_latest_books(max_pages: int = 10) -> Optional[int]:
             if response.status_code != 200:
                 break
             
-            soup = BeautifulSoup(response.text, 'html.parser')
+            soup = BeautifulSoup(response.content, 'html.parser')
             book_links = soup.find_all('a', href=re.compile(r'book-content-\d+\.html'))
             
             if not book_links:
@@ -267,3 +269,4 @@ if __name__ == "__main__":
         with open("max_book_id_found.txt", "w") as f:
             f.write(str(max_id))
         print(f"💾 最大ID已保存到: max_book_id_found.txt")
+
