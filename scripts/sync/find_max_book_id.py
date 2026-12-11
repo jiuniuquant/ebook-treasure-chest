@@ -6,6 +6,7 @@
 """
 
 import requests
+from http_client import get_html
 import re
 from bs4 import BeautifulSoup
 from typing import Optional
@@ -52,7 +53,7 @@ def find_max_book_id_from_homepage() -> Optional[int]:
         url = f"{BOOK_SITE_DOMAIN}/"
         print(f"📄 正在访问首页: {url}")
         
-        response = requests.get(url, headers=headers, timeout=10)
+        response = get_html(url, headers=headers)
         response.raise_for_status()
         print(f"HTTP 状态={response.status_code}; 类型={response.headers.get('Content-Type', 'unknown')}; 压缩={response.headers.get('Content-Encoding', 'none')}; 字节={len(response.content)}")
         
@@ -191,7 +192,7 @@ def find_max_book_id_from_latest_books(max_pages: int = 10) -> Optional[int]:
             url = f"{BOOK_SITE_DOMAIN}/book-{page}.html"
         
         try:
-            response = requests.get(url, headers=headers, timeout=10)
+            response = get_html(url, headers=headers)
             if response.status_code != 200:
                 break
             
