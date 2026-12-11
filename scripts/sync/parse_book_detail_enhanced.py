@@ -6,6 +6,7 @@
 """
 
 import requests
+from http_client import get_html
 import re
 import os
 from bs4 import BeautifulSoup
@@ -45,7 +46,7 @@ def parse_download_page(url: str) -> Optional[Dict[str, str]]:
     
     try:
         # 发送请求
-        response = requests.get(url, headers=headers, timeout=10)
+        response = get_html(url, headers=headers)
         response.raise_for_status()
         
         # 解析 HTML
@@ -204,7 +205,7 @@ def parse_book_detail_enhanced(url: str) -> Dict:
     
     try:
         # 发送请求
-        response = requests.get(url, headers=headers, timeout=10)
+        response = get_html(url, headers=headers)
         response.raise_for_status()
         
         # 解析 HTML
