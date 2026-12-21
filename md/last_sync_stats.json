@@ -1,9 +1,9 @@
 {
-  "previous_id": 65770,
-  "checkpoint_id": 65870,
-  "homepage_max_id": 68435,
+  "previous_id": 65870,
+  "checkpoint_id": 65970,
+  "homepage_max_id": 68446,
   "saved_this_run": 100,
   "pending_failed_ids": [],
-  "scan_end_id": 65870,
+  "scan_end_id": 65970,
   "has_backlog": true
 }
